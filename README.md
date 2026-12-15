@@ -144,4 +144,32 @@ docker run --rm --network saas-bigdata-net -v "${PWD}\data:/data" -e MC_HOST_loc
 - **Volume lu depuis MinIO (`s3a://`) :** `50 000` commandes totales, dont `24 910` commandes livrées (`DELIVERED`)
 - **Chiffre d'affaires & panier moyen en un seul passage** via `reduceByKey` sur tuples `(montant, 1)` :
   - **1er :** Casablanca — `755 367.88 MAD` (`4 237` commandes, panier moyen `178.28 MAD`)
-  - **2e :** Rabat — `744 895.62 MAD` (`4
+  - **2e :** Rabat — `744 895.62 MAD` (`4- **2e :** Rabat — `744 895.62 MAD` (`4 243` commandes, panier moyen `175.56 MAD`)
+  - **3e :** Fes — `742 031.78 MAD` (`4 181` commandes, panier moyen `177.48 MAD`)
+- **Top 5 restaurants (`DELIVERED`) :** `R-087` (149), `R-073` (146), `R-098` (146), `R-007` (145), `R-122` (144)
+- **Analyse du DAG & Lignage (`toDebugString()`) :** 2 stages séparés par le Shuffle `reduceByKey` — seulement **549 octets** shufflés sur le réseau pour **11.8 MiB** lus grâce à la pré-agrégation locale.
+
+### Partie 3 — Spark SQL, DataFrames & Catalyst (`notebooks/03_part3_sql_df.ipynb`)
+- **Schémas explicites (`StructType`)** sans `inferSchema`
+- **Optimisations Catalyst vérifiées dans `explain(True)` :**
+  - *Predicate Pushdown* (`status = 'DELIVERED'` poussé avant la jointure)
+  - *Column Pruning* (lecture limitée aux colonnes utiles)
+  - *BroadcastHashJoin* sur `restaurants.json` (`27.6 KiB` diffusés en `60–81 ms`, zéro shuffle sur la table des commandes)
+  - *WholeStageCodegen* (Tungsten) & *Adaptive Query Execution (AQE)*
+
+| Benchmark | Résultat mesuré | Analyse technique |
+| :--- | :--- | :--- |
+| **RDD vs. Spark SQL (CA / ville)** | `0.642 s` (RDD) vs. `~0.4 s` (SQL warm) | DataFrame API et Spark SQL génèrent le même plan optimisé Catalyst/Tungsten |
+| **Python UDF vs. Natif (`when/otherwise`)** | `1.176 s` (UDF) vs. `0.461 s` (Natif) | Le natif est **2.55× plus rapide** (la UDF insère `BatchEvalPython`, cassant `WholeStageCodegen`) |
+| **Compression Bronze JSON → Silver Parquet** | `11.8 MiB` → `1 445.1 KiB` (**~8.2×**) | Stockage colonnaire Snappy partitionné en 6 dossiers Hive-style (`city=Agadir` … `city=Tanger`) |
+
+---
+
+## 6. Feuille de Route du Projet
+
+- [x] **Jalon 1 — Partie 1 :** Déploiement Docker (6 conteneurs), MinIO, Kafka et vérification cluster (`01_part1_cluster.ipynb`)
+- [x] **Jalon 1 — Partie 2 :** Spark Core RDD, CA/panier moyen, Top 5, lignage et DAG (`02_part2_rdd.ipynb`)
+- [x] **Jalon 1 — Partie 3 :** Spark SQL, DataFrames, Catalyst `BroadcastHashJoin`, UDF vs. natif et Silver Parquet (`03_part3_sql_df.ipynb`)
+- [ ] **Jalon 2 — Partie 4 :** Kafka & Structured Streaming (fenêtres de 10 min, modes `append`/`complete`/`update`, watermark 10 min, déduplication)
+- [ ] **Jalon 2 — Partie 5 :** Architecture Médaillon complète, table Gold **Delta Lake** (`DESCRIBE HISTORY`) et preuve de reprise **Exactly-Once** après panne
+- [ ] **Jalon 3 — Partie 6 :** Analyse de graphes avec **GraphFrames (PySpark)** et **GraphX (Scala)** (degrés, composantes connexes, PageRank, export Gold & visualisation)
