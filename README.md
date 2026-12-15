@@ -3,7 +3,7 @@
 Pipeline Big Data de bout en bout (**Batch**, **Structured Streaming**, **Lakehouse Médaillon / Delta Lake** et **Traitement de Graphes**) déployé via **Docker Compose** avec **Apache Spark 3.5.1**, **Apache Kafka 3.7.0 (KRaft)** et **MinIO (S3)**.
 
 > **Formation :** EMSI — 5e Année IIR (Option IASD) | **Module :** Écosystème Big Data 2  
-> **Équipe :** Youssef Rahahli & *[Nom du Binôme]*
+> **Équipe :** Youssef Rahahli & *Mohamed Gharbaoui*
 
 ---
 
