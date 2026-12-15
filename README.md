@@ -1,42 +1,32 @@
-# Plateforme Big Data — SaaS Multi-Tenant (EMSI 5IIR — IASD)
+# Plateforme Big Data — SaaS Multi-Tenant
 
-Pipeline Big Data complet de bout en bout (**Batch**, **Structured Streaming**, **Lakehouse Médaillon / Delta Lake** et **Traitement de Graphes**) déployé localement via **Docker Compose** avec **Apache Spark 3.5.1**, **Apache Kafka 3.7.0 (KRaft)** et **MinIO (stockage objet S3)**.
+Pipeline Big Data de bout en bout (**Batch**, **Structured Streaming**, **Lakehouse Médaillon / Delta Lake** et **Traitement de Graphes**) déployé via **Docker Compose** avec **Apache Spark 3.5.1**, **Apache Kafka 3.7.0 (KRaft)** et **MinIO (S3)**.
 
-> **Module :** Écosystème Big Data 2 — EMSI 5e Année IIR (Option IASD)
+> **Formation :** EMSI — 5e Année IIR (Option IASD) | **Module :** Écosystème Big Data 2  
+> **Équipe :** Youssef Rahahli & *[Nom du Binôme]*
 
 ---
 
 ## 1. Architecture Globale
 
-Toute l'infrastructure est conteneurisée dans **6 services Linux** connectés sur un réseau Docker privé (`saas-bigdata-net`), garantissant les mêmes versions de Java, Scala, Spark et Python entre le Driver et les Executors.
+L'infrastructure regroupe **6 conteneurs Linux** sur un réseau Docker privé (`saas-bigdata-net`), garantissant des versions identiques de Java, Scala, Spark et Python entre le Driver et les Executors.
 
-```text
-                    ┌──────────────────────────────────────────┐
-                    │         saas-jupyter (Driver)            │
-                    │   JupyterLab (:8888) | Spark UI (:4040)  │
-                    │  Volumes: ./data, ./notebooks, ./scala   │
-                    └────────────────────┬─────────────────────┘
-                                         │ spark://spark-master:7077
-                    ┌────────────────────▼─────────────────────┐
-                    │       saas-spark-master (:8080)          │
-                    └───────────┬──────────────────┬───────────┘
-                                │                  │
-               ┌────────────────▼───┐          ┌───▼────────────────┐
-               │ saas-spark-worker-1│          │ saas-spark-worker-2│
-               │ 2 Cores | 2 GiB RAM│          │ 2 Cores | 2 GiB RAM│
-               │      (:8081)       │          │      (:8082)       │
-               └─────────┬──────────┘          └──────────┬─────────┘
-                         │    S3A (s3a://lake/...)        │
-             ┌───────────▼────────────────────────────────▼───────────┐
-             │           saas-minio (Data Lake S3 local)              │
-             │       API (:9000) | Console Web (:9001)                │
-             │   Bucket lake: bronze/ | silver/ | gold/ | checkpoints/│
-             └───────────────────────────▲────────────────────────────┘
-                                         │
-             ┌───────────────────────────┴────────────────────────────┐
-             │        saas-kafka (Apache Kafka 3.7.0 — KRaft)         │
-             │   Interne (:9092) | Hôte (:29092) | Topic: orders (3p) │
-             └────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    J["saas-jupyter (Spark Driver)<br/>JupyterLab :8888 | Spark UI :4040"]
+    M["saas-spark-master<br/>Cluster :7077 | Web UI :8080"]
+    W1["saas-spark-worker-1<br/>2 Cores | 2 GiB RAM (:8081)"]
+    W2["saas-spark-worker-2<br/>2 Cores | 2 GiB RAM (:8082)"]
+    S3[("saas-minio (Data Lake S3)<br/>API :9000 | Console :9001<br/>Bucket lake: bronze / silver / gold / checkpoints")]
+    K[["saas-kafka (Kafka 3.7.0 KRaft)<br/>Interne :9092 | Hôte :29092<br/>Topic: orders (3 partitions)"]]
+
+    J -->|"spark://spark-master:7077"| M
+    M --> W1
+    M --> W2
+    W1 <-->|"S3A (s3a://lake/...)"| S3
+    W2 <-->|"S3A (s3a://lake/...)"| S3
+    K -->|"Structured Streaming"| W1
+    K -->|"Structured Streaming"| W2
 ```
 
 ### Services & Ports
@@ -55,7 +45,7 @@ Toute l'infrastructure est conteneurisée dans **6 services Linux** connectés s
 ## 2. Structure du Dépôt
 
 ```text
-Bigdata_Projet/
+Projet_SaaS_Multi-Tenant/
 ├── Dockerfile.spark                # Image Spark 3.5.1 + PySpark, JupyterLab, Kafka, Delta, NetworkX
 ├── docker-compose.yml              # Orchestration des 6 conteneurs + réseau saas-bigdata-net
 ├── data/
@@ -65,7 +55,7 @@ Bigdata_Projet/
 │   ├── 01_part1_cluster.ipynb      # Partie 1 : Vérification cluster & parallélisme
 │   ├── 02_part2_rdd.ipynb          # Partie 2 : Spark Core (RDD), lignage & DAG
 │   └── 03_part3_sql_df.ipynb       # Partie 3 : Spark SQL, DataFrames, Catalyst & Silver Parquet
-├── scala/                          # Scripts Scala GraphX (Jalon 3 — Partie 6)
+├── scala/                          # Scripts Scala GraphX (ajoutés au Jalon 3 — Partie 6)
 ├── .gitignore
 └── README.md
 ```
@@ -93,12 +83,12 @@ MinIO remplace HDFS en fournissant un stockage objet S3 partagé entre tous les 
 
 ### Étape 1 — Cloner le dépôt et lancer la stack Docker
 ```bash
-git clone <URL_DU_REPO>
-cd Bigdata_Projet
+git clone [https://github.com/jetskos/Projet_SaaS_Multi-Tenant.git](https://github.com/jetskos/Projet_SaaS_Multi-Tenant.git)
+cd Projet_SaaS_Multi-Tenant
 docker compose up -d --build
 ```
 
-Vérifier que les **6 conteneurs** sont en état `Up` :
+Vérifier que les **6 conteneurs** sont actifs (`Up`) :
 ```bash
 docker ps
 ```
@@ -120,14 +110,14 @@ docker exec saas-kafka /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka:9092
 ```
 
-### Étape 4 — Générer le jeu de données historique (50 000 commandes) et le charger en Bronze
-Le script `data/producer.py` génère 50 000 commandes (dont ~5 % d'événements en retard jusqu'à 15 min et ~2 % de doublons) ainsi que `data/restaurants.json` (200 restaurants) :
+### Étape 4 — Générer le jeu de données historique et charger en Bronze
+Le générateur `data/producer.py` produit un jeu de données synthétique conforme au cahier des charges : 50 000 commandes (dont ~5 % d'événements en retard jusqu'à 15 min et ~2 % de doublons) et 200 restaurants (`data/restaurants.json`) :
 
 ```bash
 docker exec saas-jupyter python3 /opt/spark/work-dir/data/producer.py --mode file --n 50000
 ```
 
-Déposer les fichiers dans la couche **Bronze** de MinIO (Linux/macOS : remplacer `${PWD}` par `$(pwd)`) :
+Déposer les fichiers dans la couche **Bronze** de MinIO *(sous Linux/macOS, remplacer `${PWD}\data` par `$(pwd)/data`)* :
 ```powershell
 docker run --rm --network saas-bigdata-net -v "${PWD}\data:/data" -e MC_HOST_local=http://minioadmin:minioadmin@minio:9000 cgr.dev/chainguard/minio-client:latest cp /data/orders_history.jsonl local/lake/bronze/history/orders_history.jsonl
 
@@ -138,9 +128,9 @@ docker run --rm --network saas-bigdata-net -v "${PWD}\data:/data" -e MC_HOST_loc
 - **JupyterLab :** `http://localhost:8888`
 - **Spark Master UI :** `http://localhost:8080`
 - **Spark Application UI (quand un notebook tourne) :** `http://localhost:4040`
-- **MinIO Console :** `http://localhost:9001` (identifiants : `minioadmin` / `minioadmin`)
+- **MinIO Console :** `http://localhost:9001` (`minioadmin` / `minioadmin`)
 
-> **Important :** Exécuter `spark.stop()` à la fin de chaque notebook pour libérer les 4 cœurs du cluster avant de lancer le notebook suivant.
+> **Important :** Exécuter `spark.stop()` à la fin de chaque notebook pour libérer les 4 cœurs du cluster avant d'en lancer un autre.
 
 ---
 
@@ -154,32 +144,4 @@ docker run --rm --network saas-bigdata-net -v "${PWD}\data:/data" -e MC_HOST_loc
 - **Volume lu depuis MinIO (`s3a://`) :** `50 000` commandes totales, dont `24 910` commandes livrées (`DELIVERED`)
 - **Chiffre d'affaires & panier moyen en un seul passage** via `reduceByKey` sur tuples `(montant, 1)` :
   - **1er :** Casablanca — `755 367.88 MAD` (`4 237` commandes, panier moyen `178.28 MAD`)
-  - **2e :** Rabat — `744 895.62 MAD` (`4 243` commandes, panier moyen `175.56 MAD`)
-  - **3e :** Fes — `742 031.78 MAD` (`4 181` commandes, panier moyen `177.48 MAD`)
-- **Top 5 restaurants (`DELIVERED`) :** `R-087` (149), `R-073` (146), `R-098` (146), `R-007` (145), `R-122` (144)
-- **Analyse du DAG & Lignage (`toDebugString()`) :** 2 stages séparés par le Shuffle `reduceByKey` — seulement **549 octets** shufflés sur le réseau pour **11.8 MiB** lus grâce à la pré-agrégation locale.
-
-### Partie 3 — Spark SQL, DataFrames & Catalyst (`notebooks/03_part3_sql_df.ipynb`)
-- **Schémas explicites (`StructType`)** sans `inferSchema`
-- **Optimisations Catalyst vérifiées dans `explain(True)` :**
-  - *Predicate Pushdown* (`status = 'DELIVERED'` poussé avant la jointure)
-  - *Column Pruning* (lecture limitée aux colonnes utiles)
-  - *BroadcastHashJoin* sur `restaurants.json` (`27.6 KiB` diffusés en `60–81 ms`, zéro shuffle sur la table des commandes)
-  - *WholeStageCodegen* (Tungsten) & *Adaptive Query Execution (AQE)*
-
-| Benchmark | Résultat mesuré | Analyse technique |
-| :--- | :--- | :--- |
-| **RDD vs. Spark SQL (CA / ville)** | `0.642 s` (RDD) vs. `~0.4 s` (SQL warm) | DataFrame API et Spark SQL génèrent le même plan optimisé Catalyst/Tungsten |
-| **Python UDF vs. Natif (`when/otherwise`)** | `1.176 s` (UDF) vs. `0.461 s` (Natif) | Le natif est **2.55× plus rapide** (la UDF insère `BatchEvalPython`, cassant `WholeStageCodegen`) |
-| **Compression Bronze JSON → Silver Parquet** | `11.8 MiB` → `1 445.1 KiB` (**~8.2×**) | Stockage colonnaire Snappy partitionné en 6 dossiers Hive-style (`city=Agadir` … `city=Tanger`) |
-
----
-
-## 6. Feuille de Route du Projet
-
-- [x] **Jalon 1 — Partie 1 :** Déploiement Docker (6 conteneurs), MinIO, Kafka et vérification cluster (`01_part1_cluster.ipynb`)
-- [x] **Jalon 1 — Partie 2 :** Spark Core RDD, CA/panier moyen, Top 5, lignage et DAG (`02_part2_rdd.ipynb`)
-- [x] **Jalon 1 — Partie 3 :** Spark SQL, DataFrames, Catalyst `BroadcastHashJoin`, UDF vs. natif et Silver Parquet (`03_part3_sql_df.ipynb`)
-- [ ] **Jalon 2 — Partie 4 :** Kafka & Structured Streaming (fenêtres de 10 min, modes `append`/`complete`/`update`, watermark 10 min, déduplication)
-- [ ] **Jalon 2 — Partie 5 :** Architecture Médaillon complète, table Gold **Delta Lake** (`DESCRIBE HISTORY`) et preuve de reprise **Exactly-Once** après panne
-- [ ] **Jalon 3 — Partie 6 :** Analyse de graphes avec **GraphFrames (PySpark)** et **GraphX (Scala)** (degrés, composantes connexes, PageRank, export Gold & visualisation)
+  - **2e :** Rabat — `744 895.62 MAD` (`4
