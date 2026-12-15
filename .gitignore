@@ -1,0 +1,16 @@
+﻿# Jupyter & Python cache
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+.Trash-0/
+**/.Trash-0/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Generated raw data (regenerated via data/producer.py)
+data/orders_history.jsonl
+
+# Local Spark / Docker temp files
+spark-warehouse/
+derby.log
+metastore_db/
