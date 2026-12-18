@@ -21,7 +21,7 @@ services:
       - bigdata-net
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: saas-minio
     command: server /data --console-address ":9001"
     ports:
